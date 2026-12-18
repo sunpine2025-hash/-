@@ -45,6 +45,7 @@ import type { CaseAnalysisDraft, DecisionCondition } from '../types/analysis'
 import type {
   AlgorithmDesignDocument,
   AlgorithmValidationResult,
+  DecisionBranch,
   DesignFlowEdge,
   DesignFlowNode,
   DesignNodeData,
@@ -549,6 +550,7 @@ function DesignWorkspace({
       position,
       {
         content: condition.condition,
+        reasoning: condition.reasoning,
         sourceConditionId: condition.id,
       },
     )
@@ -700,6 +702,46 @@ function DesignWorkspace({
     updateGraph(
       documentRef.current.nodes,
       addEdge(newEdge(connection), documentRef.current.edges).map(styleDesignEdge),
+    )
+  }
+
+  function connectDecisionBranch(
+    sourceNodeId: string,
+    branch: DecisionBranch,
+    targetNodeId: string,
+  ) {
+    const existing = documentRef.current.edges.find(
+      (edge) => edge.source === sourceNodeId && edge.sourceHandle === branch,
+    )
+    if (!targetNodeId) {
+      if (existing) deleteEdge(existing.id)
+      return
+    }
+    if (existing?.target === targetNodeId) return
+
+    const connection: Connection = {
+      source: sourceNodeId,
+      sourceHandle: branch,
+      target: targetNodeId,
+      targetHandle: 'in',
+    }
+    if (!canConnect(connection, existing?.id)) return
+
+    rememberGraph('graph', true)
+    const edges = existing
+      ? documentRef.current.edges.map((edge) =>
+          edge.id === existing.id
+            ? {
+                ...edge,
+                target: targetNodeId,
+                targetHandle: 'in',
+              }
+            : edge,
+        )
+      : addEdge(newEdge(connection), documentRef.current.edges)
+    updateGraph(
+      documentRef.current.nodes,
+      edges.map(styleDesignEdge),
     )
   }
 
@@ -1027,6 +1069,10 @@ function DesignWorkspace({
                 onReconnect={handleReconnect}
                 onNodeClick={() => {
                   restoringHistoryRef.current = false
+                  setInspectorOpen(true)
+                  if (window.matchMedia('(max-width: 1050px)').matches) {
+                    setToolboxOpen(false)
+                  }
                 }}
                 onEdgeClick={() => {
                   restoringHistoryRef.current = false
@@ -1035,6 +1081,12 @@ function DesignWorkspace({
                 onSelectionChange={({ nodes: selectedNodes, edges: selectedEdges }) => {
                   setSelectedNodeId(selectedNodes.at(-1)?.id ?? null)
                   setSelectedEdgeId(selectedEdges.at(-1)?.id ?? null)
+                  if (selectedNodes.length > 0) {
+                    setInspectorOpen(true)
+                    if (window.matchMedia('(max-width: 1050px)').matches) {
+                      setToolboxOpen(false)
+                    }
+                  }
                 }}
                 onMoveEnd={(_, viewport) => {
                   replaceDocument(
@@ -1118,6 +1170,7 @@ function DesignWorkspace({
               onDuplicateNode={duplicateNode}
               onDeleteNode={deleteNode}
               onDeleteEdge={deleteEdge}
+              onConnectBranch={connectDecisionBranch}
               onImportBranchAction={addImportedAction}
               onSelectCheck={focusIssue}
             />

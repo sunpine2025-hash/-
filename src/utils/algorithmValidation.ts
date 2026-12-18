@@ -136,7 +136,14 @@ export function validateAlgorithm(
   }
 
   for (const node of nodes) {
-    const { blockType, content, safetyGate, repeatCondition, maxRepeat } = node.data
+    const {
+      blockType,
+      content,
+      safetyGate,
+      repeatCondition,
+      repeatExitCondition,
+      maxRepeat,
+    } = node.data
     if (
       blockType !== 'start' &&
       !(blockType === 'decision' && safetyGate) &&
@@ -197,6 +204,15 @@ export function validateAlgorithm(
           severity: 'warning',
           title: '반복 확인 조건 필요',
           message: '무엇을 다시 확인할지 작성해 보세요.',
+          nodeId: node.id,
+        })
+      }
+      if (!repeatExitCondition?.trim()) {
+        checks.push({
+          id: `repeat-exit-condition-${node.id}`,
+          severity: 'warning',
+          title: '반복을 멈출 조건 필요',
+          message: '언제 반복을 멈출지 작성해 보세요. 위험하거나 안전이 불확실하면 도움을 요청해요.',
           nodeId: node.id,
         })
       }

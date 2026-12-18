@@ -28,6 +28,7 @@ export interface DecisionCondition {
   id: string
   infoCardId: string
   condition: string
+  reasoning?: string
   yesAction: string
   noAction: string
   uncertainAction: string

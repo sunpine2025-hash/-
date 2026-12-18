@@ -1027,6 +1027,7 @@ export function LabPage() {
                 <div className="lab-repeat-controls">
                   <p>
                     반복 확인: {currentNode.data.repeatCondition?.trim() || '반복 조건이 작성되지 않았어요.'}
+                    {' · '}멈추는 조건: {currentNode.data.repeatExitCondition?.trim() || '아직 작성되지 않았어요.'}
                     {' · '}최대 {currentNode.data.maxRepeat ?? 1}회 · 현재 {currentRepeatCount}회
                   </p>
                   <div className="lab-choice-grid">

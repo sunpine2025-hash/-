@@ -75,6 +75,9 @@ function isBlockData(value: unknown): value is DesignNodeData {
     (value.safetyGate === undefined || typeof value.safetyGate === 'boolean') &&
     (value.repeatCondition === undefined ||
       typeof value.repeatCondition === 'string') &&
+    (value.repeatExitCondition === undefined ||
+      typeof value.repeatExitCondition === 'string') &&
+    (value.reasoning === undefined || typeof value.reasoning === 'string') &&
     (value.maxRepeat === undefined ||
       (typeof value.maxRepeat === 'number' &&
         Number.isInteger(value.maxRepeat) &&

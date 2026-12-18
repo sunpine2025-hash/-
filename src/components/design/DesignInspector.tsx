@@ -15,6 +15,12 @@ import type {
   DesignFlowNode,
   DesignNodeData,
 } from '../../types/design'
+import {
+  guidedBlockContent,
+  repeatConditionSuggestions,
+  repeatExitSuggestions,
+} from '../../data/guidedWriting'
+import { ConditionComposer, GuidedTextEditor } from '../common/GuidedWriting'
 
 interface DesignInspectorProps {
   nodes: DesignFlowNode[]
@@ -27,6 +33,11 @@ interface DesignInspectorProps {
   onDuplicateNode: (node: DesignFlowNode) => void
   onDeleteNode: (nodeId: string) => void
   onDeleteEdge: (edgeId: string) => void
+  onConnectBranch: (
+    nodeId: string,
+    branch: DecisionBranch,
+    targetNodeId: string,
+  ) => void
   onImportBranchAction: (
     condition: DecisionCondition,
     branch: DecisionBranch,
@@ -74,6 +85,7 @@ export function DesignInspector({
   onDuplicateNode,
   onDeleteNode,
   onDeleteEdge,
+  onConnectBranch,
   onImportBranchAction,
   onSelectCheck,
 }: DesignInspectorProps) {
@@ -124,45 +136,65 @@ export function DesignInspector({
             <div className="design-fixed-message">
               공통 안전 확인 단계예요. 위험 신호나 안전 여부가 불확실할 때는 도움 요청 경로로 연결해 주세요.
             </div>
-          ) : (
-            <label className="design-inspector-field">
-              <span>
-                {selectedNode.data.blockType === 'decision'
-                  ? '판단 조건'
-                  : selectedNode.data.blockType === 'end'
-                    ? '종료 이유'
-                    : '블록 내용'}
-              </span>
-              <textarea
-                rows={3}
-                value={selectedNode.data.content}
-                onChange={(event) =>
-                  onUpdateNode(selectedNode.id, { content: event.target.value })
+          ) : selectedNode.data.blockType === 'decision' ? (
+            <ConditionComposer
+              key={selectedNode.id}
+              value={selectedNode.data.content}
+              reasoning={selectedNode.data.reasoning}
+              savedConditions={conditions}
+              onChange={({ condition, reasoning, sourceConditionId }) => {
+                const patch: Partial<DesignNodeData> = {
+                  content: condition,
+                  reasoning,
                 }
-                placeholder="학생이 직접 내용을 입력해 주세요."
-                aria-label={`${typeNames[selectedNode.data.blockType]} 내용`}
-              />
-              {!selectedNode.data.content.trim() && (
-                <small className="design-field-warning">내용을 작성하면 더 알아보기 쉬워요.</small>
-              )}
-            </label>
+                if (sourceConditionId !== undefined) {
+                  patch.sourceConditionId = sourceConditionId ?? undefined
+                }
+                onUpdateNode(selectedNode.id, patch)
+              }}
+            />
+          ) : (
+            <GuidedTextEditor
+              key={`${selectedNode.id}-content`}
+              label={guidedBlockContent[selectedNode.data.blockType]?.label ?? '블록 내용'}
+              hint={guidedBlockContent[selectedNode.data.blockType]?.hint ?? ''}
+              example={guidedBlockContent[selectedNode.data.blockType]?.example ?? ''}
+              suggestions={guidedBlockContent[selectedNode.data.blockType]?.suggestions ?? []}
+              value={selectedNode.data.content}
+              onChange={(content) => onUpdateNode(selectedNode.id, { content })}
+            />
           )}
+
+          {!['start'].includes(selectedNode.data.blockType) &&
+            !selectedNode.data.safetyGate &&
+            !selectedNode.data.content.trim() && (
+              <small className="design-field-warning">내용을 작성하면 더 알아보기 쉬워요.</small>
+            )}
 
           {selectedNode.data.blockType === 'repeat' && (
             <>
-              <label className="design-inspector-field">
-                <span>다시 확인할 조건</span>
-                <textarea
-                  rows={2}
-                  value={selectedNode.data.repeatCondition ?? ''}
-                  onChange={(event) =>
-                    onUpdateNode(selectedNode.id, {
-                      repeatCondition: event.target.value,
-                    })
-                  }
-                  placeholder="무엇을 다시 확인할지 적어 보세요."
-                />
-              </label>
+              <GuidedTextEditor
+                key={`${selectedNode.id}-repeat-condition`}
+                label="반복해서 확인할 조건"
+                hint="무엇을 다시 확인할지 질문으로 적어 보세요."
+                example="상황에 변화가 있는가?"
+                suggestions={repeatConditionSuggestions}
+                value={selectedNode.data.repeatCondition ?? ''}
+                onChange={(repeatCondition) =>
+                  onUpdateNode(selectedNode.id, { repeatCondition })
+                }
+              />
+              <GuidedTextEditor
+                key={`${selectedNode.id}-repeat-exit`}
+                label="반복을 멈출 조건"
+                hint="최대 횟수에 도달하거나 안전이 불확실할 때는 멈추고 도움을 요청해요."
+                example="위험하거나 안전이 불확실하면 멈추고 어른에게 알린다."
+                suggestions={repeatExitSuggestions}
+                value={selectedNode.data.repeatExitCondition ?? ''}
+                onChange={(repeatExitCondition) =>
+                  onUpdateNode(selectedNode.id, { repeatExitCondition })
+                }
+              />
               <label className="design-inspector-field">
                 <span>최대 반복 횟수</span>
                 <select
@@ -188,16 +220,40 @@ export function DesignInspector({
             <section className="design-branch-status" aria-label="판단 경로 연결 상태">
               <h3>분기 연결 상태</h3>
               {branchLabels.map(([branch, label]) => {
-                const connected = edges.some(
+                const connection = edges.find(
                   (edge) =>
                     edge.source === selectedNode.id &&
                     edge.sourceHandle === branch,
                 )
                 return (
-                  <p className={`is-${branch}`} key={branch}>
-                    <span>{label}</span>
-                    <strong>{connected ? '연결됨' : '연결되지 않음'}</strong>
-                  </p>
+                  <div className={`design-branch-target is-${branch}`} key={branch}>
+                    <p className={`is-${branch}`}>
+                      <span>{label}</span>
+                      <strong>{connection ? '연결됨' : '연결되지 않음'}</strong>
+                    </p>
+                    <div>
+                      <select
+                        aria-label={`${label} 다음 블록 선택`}
+                        value={connection?.target ?? ''}
+                        onChange={(event) =>
+                          onConnectBranch(selectedNode.id, branch, event.target.value)
+                        }
+                      >
+                        <option value="">다음 블록 선택</option>
+                        {nodes
+                          .filter(
+                            (node) =>
+                              node.id !== selectedNode.id &&
+                              node.data.blockType !== 'start',
+                          )
+                          .map((node) => (
+                            <option value={node.id} key={node.id}>
+                              {nodeDescription(node)}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
                 )
               })}
             </section>

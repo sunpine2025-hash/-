@@ -20,6 +20,8 @@ export interface DesignNodeData {
   sourceConditionId?: string
   safetyGate?: boolean
   repeatCondition?: string
+  repeatExitCondition?: string
+  reasoning?: string
   maxRepeat?: 1 | 2 | 3
 }
 

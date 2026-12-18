@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowDown, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import type { CaseAnalysisDraft, DecisionCondition } from '../../types/analysis'
 import { safetyPrinciples } from '../../data/safetyPrinciples'
+import { ConditionComposer } from '../common/GuidedWriting'
 import { AutoResizeTextarea } from '../common/AutoResizeTextarea'
 
 interface DecisionConditionsStepProps {
@@ -178,14 +179,15 @@ export function DecisionConditionsStep({
                   <div className="analysis-condition-flow">
                     <div className="analysis-condition-question">
                       <span className="analysis-flow-label">판단 조건</span>
-                      <AutoResizeTextarea
+                      <ConditionComposer
                         value={condition.condition}
-                        onChange={(event) =>
-                          updateCondition(condition.id, { condition: event.target.value })
+                        reasoning={condition.reasoning}
+                        onChange={({ condition: nextCondition, reasoning }) =>
+                          updateCondition(condition.id, {
+                            condition: nextCondition,
+                            reasoning,
+                          })
                         }
-                        rows={1}
-                        aria-label={`조건 ${index + 1} 판단 질문`}
-                        aria-required="true"
                       />
                     </div>
                     <ArrowDown className="analysis-flow-arrow" size={18} aria-hidden="true" />

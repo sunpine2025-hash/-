@@ -94,6 +94,7 @@ function isCondition(value: unknown): value is DecisionCondition {
     typeof value.id === 'string' &&
     typeof value.infoCardId === 'string' &&
     typeof value.condition === 'string' &&
+    (value.reasoning === undefined || typeof value.reasoning === 'string') &&
     typeof value.yesAction === 'string' &&
     typeof value.noAction === 'string' &&
     typeof value.uncertainAction === 'string'
