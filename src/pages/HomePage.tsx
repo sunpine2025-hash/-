@@ -1,9 +1,16 @@
 import { useState } from 'react'
 import { CaseCard } from '../components/cases/CaseCard'
 import { cases } from '../data/cases'
+import { getCaseProgressStatus } from '../utils/caseStudyStorage'
 
 export function HomePage() {
-  const [completedCases] = useState(0)
+  const [progressByCase] = useState(
+    () => new Map(cases.map((caseItem) => [
+      caseItem.id,
+      getCaseProgressStatus(caseItem),
+    ])),
+  )
+  const [completedExperiments] = useState(0)
 
   return (
     <main className="page-container">
@@ -16,13 +23,17 @@ export function HomePage() {
           </p>
         </div>
         <p className="progress-count" aria-live="polite">
-          실험한 사건 <strong>{completedCases} / {cases.length}</strong>
+          실험한 사건 <strong>{completedExperiments} / {cases.length}</strong>
         </p>
       </section>
 
       <section className="case-grid" aria-label="탐구할 사건">
         {cases.map((caseItem) => (
-          <CaseCard key={caseItem.id} caseItem={caseItem} />
+          <CaseCard
+            key={caseItem.id}
+            caseItem={caseItem}
+            status={progressByCase.get(caseItem.id) ?? 'unavailable'}
+          />
         ))}
       </section>
 
