@@ -1,9 +1,25 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
 import { AnalysisPage } from './pages/AnalysisPage'
 import { BasicPage } from './pages/BasicPage'
 import { CasePage } from './pages/CasePage'
 import { HomePage } from './pages/HomePage'
+
+const DesignPage = lazy(() =>
+  import('./pages/DesignPage').then(({ DesignPage }) => ({ default: DesignPage })),
+)
+const LabPage = lazy(() =>
+  import('./pages/LabPage').then(({ LabPage }) => ({ default: LabPage })),
+)
+
+function PageLoading() {
+  return (
+    <main className="page-container subpage" role="status">
+      화면을 불러오고 있어요.
+    </main>
+  )
+}
 
 function App() {
   return (
@@ -18,11 +34,19 @@ function App() {
           />
           <Route
             path="design"
-            element={<BasicPage title="설계실" backLabel="문제 분석" backTo="/analysis" />}
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <DesignPage />
+              </Suspense>
+            }
           />
           <Route
             path="lab"
-            element={<BasicPage title="실험실" backLabel="설계실" backTo="/design" />}
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <LabPage />
+              </Suspense>
+            }
           />
           <Route
             path="debug"

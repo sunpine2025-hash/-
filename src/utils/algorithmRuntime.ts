@@ -1,0 +1,113 @@
+import type {
+  AlgorithmExecutionState,
+  AlgorithmSnapshot,
+  DecisionBranch,
+  DesignFlowNode,
+  RepeatBranch,
+} from '../types/design'
+import { createDesignId } from './algorithmDesignStorage'
+
+export function createAlgorithmExecutionState(
+  snapshot: AlgorithmSnapshot,
+): AlgorithmExecutionState {
+  const start = snapshot.nodes.find((node) => node.data.blockType === 'start')
+  const now = new Date().toISOString()
+  return {
+    runId: createDesignId('run'),
+    algorithmId: snapshot.algorithmId,
+    caseId: snapshot.caseId,
+    version: snapshot.version,
+    activeNodeId: start?.id ?? null,
+    visitedNodeIds: [],
+    repeatCounts: {},
+    status: start ? 'ready' : 'paused',
+    safePauseReason: start ? null : '시작 블록이 없어 안전하게 일시 중단했어요.',
+    startedAt: now,
+    updatedAt: now,
+  }
+}
+
+export function advanceAlgorithmExecution(
+  state: AlgorithmExecutionState,
+  snapshot: AlgorithmSnapshot,
+  branch?: DecisionBranch | RepeatBranch,
+): AlgorithmExecutionState {
+  const current = snapshot.nodes.find((node) => node.id === state.activeNodeId)
+  if (!current) {
+    return {
+      ...state,
+      activeNodeId: null,
+      status: 'paused',
+      safePauseReason: '현재 블록을 찾을 수 없어 안전하게 일시 중단했어요.',
+      updatedAt: new Date().toISOString(),
+    }
+  }
+  if (current.data.blockType === 'end') {
+    return {
+      ...state,
+      activeNodeId: null,
+      status: 'completed',
+      safePauseReason: null,
+      visitedNodeIds: [...state.visitedNodeIds, current.id],
+      updatedAt: new Date().toISOString(),
+    }
+  }
+
+  const isDecision = current.data.blockType === 'decision'
+  const isRepeat = current.data.blockType === 'repeat'
+  const requiredHandle = isDecision || isRepeat ? branch : 'out'
+  if ((isDecision || isRepeat) && !branch) {
+    return {
+      ...state,
+      status: 'paused',
+      safePauseReason: '판단 결과가 없어서 안전하게 일시 중단했어요.',
+      updatedAt: new Date().toISOString(),
+    }
+  }
+
+  let nextHandle = requiredHandle
+  const repeatCounts = { ...state.repeatCounts }
+  if (isRepeat && branch === 'repeat') {
+    const currentCount = repeatCounts[current.id] ?? 0
+    const maxRepeat = current.data.maxRepeat ?? 1
+    if (currentCount >= maxRepeat) {
+      nextHandle = 'exit'
+    } else {
+      repeatCounts[current.id] = currentCount + 1
+    }
+  }
+  const nextEdge = snapshot.edges.find(
+    (edge) =>
+      edge.source === current.id &&
+      (edge.sourceHandle ?? 'out') === nextHandle,
+  )
+  if (!nextEdge) {
+    return {
+      ...state,
+      repeatCounts,
+      status: 'paused',
+      safePauseReason: '이 경로에 다음 블록이 연결되지 않아 안전하게 일시 중단했어요.',
+      updatedAt: new Date().toISOString(),
+    }
+  }
+
+  const nextNode = snapshot.nodes.find((node: DesignFlowNode) => node.id === nextEdge.target)
+  if (!nextNode) {
+    return {
+      ...state,
+      repeatCounts,
+      status: 'paused',
+      safePauseReason: '다음 블록을 찾을 수 없어 안전하게 일시 중단했어요.',
+      updatedAt: new Date().toISOString(),
+    }
+  }
+  return {
+    ...state,
+    activeNodeId: nextNode.id,
+    visitedNodeIds: [...state.visitedNodeIds, current.id],
+    repeatCounts,
+    status: 'running',
+    safePauseReason: null,
+    updatedAt: new Date().toISOString(),
+  }
+}
