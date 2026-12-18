@@ -106,8 +106,10 @@ function CaseStudyPage({ id }: { id: string }) {
         <ConversationPanel
           key={activeCase.id}
           caseItem={activeCase}
+          activityMode={draft.activityMode}
           selectedMessageIds={draft.selectedMessageIds}
           onToggleMessage={toggleMessage}
+          onActivityModeChange={(activityMode) => updateDraft({ activityMode })}
         />
         <InvestigationNotebook
           key={activeCase.id}

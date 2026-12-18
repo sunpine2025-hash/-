@@ -9,13 +9,15 @@ import {
   Square,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { CaseStudy, ChatMessage } from '../../types/case'
+import type { CaseActivityMode, CaseStudy, ChatMessage } from '../../types/case'
 import { CharacterAvatar } from '../common/CharacterAvatar'
 
 interface ConversationPanelProps {
   caseItem: CaseStudy
+  activityMode: CaseActivityMode
   selectedMessageIds: string[]
   onToggleMessage: (messageId: string) => void
+  onActivityModeChange: (mode: CaseActivityMode) => void
 }
 
 function ChatBubble({
@@ -64,15 +66,17 @@ function ChatBubble({
 
 export function ConversationPanel({
   caseItem,
+  activityMode,
   selectedMessageIds,
   onToggleMessage,
+  onActivityModeChange,
 }: ConversationPanelProps) {
   const [visibleCount, setVisibleCount] = useState(1)
   const [isPaused, setIsPaused] = useState(false)
   const [stopDialogOpen, setStopDialogOpen] = useState(false)
-  const [observationMode, setObservationMode] = useState(false)
   const messageListRef = useRef<HTMLDivElement>(null)
   const stopDialogRef = useRef<HTMLDialogElement>(null)
+  const observationMode = activityMode === 'observation'
   const participants = useMemo(
     () => new Set(caseItem.messages.map((message) => message.sender)).size,
     [caseItem.messages],
@@ -110,7 +114,7 @@ export function ConversationPanel({
   }, [stopDialogOpen])
 
   function replay() {
-    setObservationMode(false)
+    onActivityModeChange('conversation')
     setIsPaused(false)
     setVisibleCount(1)
   }
@@ -126,7 +130,7 @@ export function ConversationPanel({
   }
 
   function switchToObservation() {
-    setObservationMode(true)
+    onActivityModeChange('observation')
     setIsPaused(true)
     setStopDialogOpen(false)
   }
@@ -161,7 +165,7 @@ export function ConversationPanel({
               <button
                 type="button"
                 className="conversation-control"
-                onClick={() => setObservationMode(false)}
+                onClick={() => onActivityModeChange('conversation')}
               >
                 <Play size={16} aria-hidden="true" />
                 가상 대화 보기

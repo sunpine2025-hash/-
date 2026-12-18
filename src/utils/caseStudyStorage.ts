@@ -20,6 +20,7 @@ export function createEmptyDraft(caseId: string, caseTitle: string): Investigati
     problem: '',
     affectedPeople: '',
     furtherQuestion: '',
+    activityMode: 'conversation',
     progressStep: 'case-exploration',
     updatedAt: null,
   }
@@ -54,6 +55,7 @@ function normalizeDraft(
     problem: value.problem,
     affectedPeople: value.affectedPeople,
     furtherQuestion: value.furtherQuestion,
+    activityMode: value.activityMode === 'observation' ? 'observation' : 'conversation',
     progressStep: learningSteps.includes(value.progressStep as LearningStep)
       ? (value.progressStep as LearningStep)
       : 'case-exploration',

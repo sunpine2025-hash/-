@@ -7,6 +7,7 @@ export type LearningStep =
   | 'design'
   | 'lab'
   | 'report'
+export type CaseActivityMode = 'conversation' | 'observation'
 
 export interface ChatMessage {
   id: string
@@ -40,6 +41,7 @@ export interface InvestigationDraft {
   problem: string
   affectedPeople: string
   furtherQuestion: string
+  activityMode: CaseActivityMode
   progressStep: LearningStep
   updatedAt: string | null
 }

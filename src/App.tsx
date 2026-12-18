@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
+import { AnalysisPage } from './pages/AnalysisPage'
 import { BasicPage } from './pages/BasicPage'
 import { CasePage } from './pages/CasePage'
 import { HomePage } from './pages/HomePage'
@@ -13,7 +14,7 @@ function App() {
           <Route path="cases/:id" element={<CasePage />} />
           <Route
             path="analysis"
-            element={<BasicPage title="문제 분석" backLabel="사건 탐구실" backTo="/" />}
+            element={<AnalysisPage />}
           />
           <Route
             path="design"
