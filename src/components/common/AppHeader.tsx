@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
+import { cases } from '../../data/cases'
+import { isDemoMode } from '../../utils/demoMode'
 
 const navigationItems = [
   { label: '사건 탐구', to: '/', Icon: Search },
@@ -23,6 +25,14 @@ export function AppHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
   const isCasePage = location.pathname.startsWith('/cases/')
+  const demoMode = isDemoMode()
+  const demoCase = cases[0]
+  const demoTargets: Record<string, string> = {
+    '/analysis': `/analysis?caseId=${encodeURIComponent(demoCase.id)}`,
+    '/design': `/design?caseId=${encodeURIComponent(demoCase.id)}`,
+    '/lab': `/lab?caseId=${encodeURIComponent(demoCase.id)}&version=1`,
+    '/report': `/report?caseId=${encodeURIComponent(demoCase.id)}`,
+  }
 
   const closeMenu = () => setMenuOpen(false)
 
@@ -58,7 +68,12 @@ export function AppHeader() {
           {navigationItems.map(({ label, to, Icon }) => (
             <NavLink
               key={to}
-              to={to}
+              to={demoMode ? demoTargets[to] ?? to : to}
+              state={
+                demoMode && (to === '/analysis' || to === '/design')
+                  ? { caseId: demoCase.id, caseTitle: demoCase.title }
+                  : undefined
+              }
               end={to === '/'}
               className={({ isActive }) =>
                 `navigation-link${isActive || (to === '/' && isCasePage) ? ' is-active' : ''}`
@@ -70,7 +85,7 @@ export function AppHeader() {
             </NavLink>
           ))}
           <NavLink
-            to="/teacher"
+            to={demoMode ? `/teacher?caseId=${encodeURIComponent(demoCase.id)}` : '/teacher'}
             className={({ isActive }) =>
               `navigation-link teacher-link${isActive ? ' is-active' : ''}`
             }

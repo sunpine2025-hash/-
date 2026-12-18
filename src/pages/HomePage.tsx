@@ -1,22 +1,33 @@
 import { useState } from 'react'
+import { Play } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { CaseCard } from '../components/cases/CaseCard'
 import { cases } from '../data/cases'
 import { getCaseProgressStatus } from '../utils/caseStudyStorage'
+import { prepareDemoMode } from '../utils/demoData'
 import { getCompletedLabCaseIds } from '../utils/labExperimentStorage'
 
 export function HomePage() {
-  const [progressByCase] = useState(
-    () => new Map(cases.map((caseItem) => [
-      caseItem.id,
-      getCaseProgressStatus(caseItem),
-    ])),
-  )
-  const [completedExperiments] = useState(
-    () => {
-      const completedCaseIds = getCompletedLabCaseIds()
-      return cases.filter((caseItem) => completedCaseIds.has(caseItem.id)).length
-    },
-  )
+  const navigate = useNavigate()
+  const [demoError, setDemoError] = useState('')
+  const progressByCase = new Map(cases.map((caseItem) => [
+    caseItem.id,
+    getCaseProgressStatus(caseItem),
+  ]))
+  const completedCaseIds = getCompletedLabCaseIds()
+  const completedExperiments = cases.filter((caseItem) =>
+    completedCaseIds.has(caseItem.id),
+  ).length
+
+  function startDemo() {
+    const error = prepareDemoMode()
+    if (error) {
+      setDemoError(error)
+      return
+    }
+    const demoCase = cases[0]
+    navigate(`/lab?caseId=${encodeURIComponent(demoCase.id)}&version=1`)
+  }
 
   return (
     <main className="page-container">
@@ -28,9 +39,16 @@ export function HomePage() {
             어떤 단톡방을 살펴볼까요? 목격자의 시선으로 대화를 읽어 보세요.
           </p>
         </div>
-        <p className="progress-count" aria-live="polite">
-          실험한 사건 <strong>{completedExperiments} / {cases.length}</strong>
-        </p>
+        <div className="home-intro-actions">
+          <button type="button" className="demo-start-button" onClick={startDemo}>
+            <Play size={16} fill="currentColor" aria-hidden="true" />
+            시연 시작
+          </button>
+          <p className="progress-count" aria-live="polite">
+            실험한 사건 <strong>{completedExperiments} / {cases.length}</strong>
+          </p>
+          {demoError && <p className="demo-start-error" role="alert">{demoError}</p>}
+        </div>
       </section>
 
       <section className="case-grid" aria-label="탐구할 사건">

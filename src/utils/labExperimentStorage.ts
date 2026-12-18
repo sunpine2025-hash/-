@@ -8,6 +8,7 @@ import type {
 import type { AlgorithmExecutionState, AlgorithmSnapshot } from '../types/design'
 import { createDesignId } from './algorithmDesignStorage'
 import { createAlgorithmExecutionState } from './algorithmRuntime'
+import { scopedStorageKey } from './demoMode'
 
 const storagePrefix = 're-talk:lab-experiments:v1:'
 
@@ -103,7 +104,7 @@ function isLabExperiment(value: unknown): value is LabExperimentRecord {
 }
 
 function readCaseExperiments(caseId: string): LabExperimentRecord[] {
-  const saved = window.localStorage.getItem(`${storagePrefix}${caseId}`)
+  const saved = window.localStorage.getItem(scopedStorageKey(`${storagePrefix}${caseId}`))
   if (!saved) return []
   const parsed: unknown = JSON.parse(saved)
   if (!Array.isArray(parsed)) return []
@@ -159,7 +160,7 @@ export function saveLabExperiment(
       ...existing.filter((record) => record.id !== experiment.id),
     ]
     window.localStorage.setItem(
-      `${storagePrefix}${experiment.caseId}`,
+      scopedStorageKey(`${storagePrefix}${experiment.caseId}`),
       JSON.stringify(next),
     )
     return null
@@ -224,7 +225,7 @@ export function stopOpenLabExperiments(
 
     if (updated.some((record, index) => record !== records[index])) {
       window.localStorage.setItem(
-        `${storagePrefix}${caseId}`,
+        scopedStorageKey(`${storagePrefix}${caseId}`),
         JSON.stringify(updated),
       )
     }
@@ -242,7 +243,7 @@ export function clearLabExperiments(
     const remaining = readCaseExperiments(caseId).filter(
       (record) => record.algorithmId !== algorithmId,
     )
-    const key = `${storagePrefix}${caseId}`
+    const key = scopedStorageKey(`${storagePrefix}${caseId}`)
     if (remaining.length) {
       window.localStorage.setItem(key, JSON.stringify(remaining))
     } else {
@@ -259,8 +260,9 @@ export function getCompletedLabCaseIds(): Set<string> {
   try {
     for (let index = 0; index < window.localStorage.length; index += 1) {
       const key = window.localStorage.key(index)
-      if (!key?.startsWith(storagePrefix)) continue
-      const caseId = key.slice(storagePrefix.length)
+      const activePrefix = scopedStorageKey(storagePrefix)
+      if (!key?.startsWith(activePrefix)) continue
+      const caseId = key.slice(activePrefix.length)
       for (const experiment of readCaseExperiments(caseId)) {
         if (experiment.status === 'completed' && experiment.endReason === 'completed') {
           completed.add(experiment.caseId)

@@ -8,6 +8,7 @@ import type {
   DecisionCondition,
   InformationCategory,
 } from '../types/analysis'
+import { scopedStorageKey } from './demoMode'
 
 const storagePrefix = 're-talk:case-analysis:v1:'
 
@@ -145,7 +146,9 @@ function normalizeDraft(
 
 export function readCaseAnalysis(caseItem: Pick<CaseStudy, 'id' | 'title'>) {
   try {
-    const saved = window.localStorage.getItem(`${storagePrefix}${caseItem.id}`)
+    const saved = window.localStorage.getItem(
+      scopedStorageKey(`${storagePrefix}${caseItem.id}`),
+    )
     if (!saved) {
       return {
         draft: createEmptyCaseAnalysis(caseItem),
@@ -183,7 +186,7 @@ export function loadCaseAnalysis(caseItem: Pick<CaseStudy, 'id' | 'title'>) {
 export function saveCaseAnalysis(draft: CaseAnalysisDraft): string | null {
   try {
     window.localStorage.setItem(
-      `${storagePrefix}${draft.caseId}`,
+      scopedStorageKey(`${storagePrefix}${draft.caseId}`),
       JSON.stringify(draft),
     )
     return null

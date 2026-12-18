@@ -274,7 +274,8 @@ function CasePicker() {
 export function DesignPage() {
   const location = useLocation()
   const routeState = location.state as DesignRouteState | null
-  const caseItem = cases.find((candidate) => candidate.id === routeState?.caseId)
+  const caseId = routeState?.caseId ?? new URLSearchParams(location.search).get('caseId')
+  const caseItem = cases.find((candidate) => candidate.id === caseId)
   if (!caseItem) return <CasePicker />
 
   return (

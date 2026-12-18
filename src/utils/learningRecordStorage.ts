@@ -6,6 +6,7 @@ import type {
   ReflectionQuestionId,
   TeacherEvaluation,
 } from '../types/learning'
+import { scopedStorageKey } from './demoMode'
 
 const debugPrefix = 're-talk:debugging:v1:'
 const reflectionPrefix = 're-talk:reflection:v1:'
@@ -98,7 +99,7 @@ function isDebugRecord(value: unknown): value is DebuggingRecord {
 
 export function loadDebugRecords(caseId: string) {
   try {
-    const saved = window.localStorage.getItem(`${debugPrefix}${caseId}`)
+    const saved = window.localStorage.getItem(scopedStorageKey(`${debugPrefix}${caseId}`))
     if (!saved) return { records: [] as DebuggingRecord[], error: null }
     const parsed: unknown = JSON.parse(saved)
     if (!Array.isArray(parsed)) {
@@ -127,7 +128,10 @@ export function saveDebugRecord(record: DebuggingRecord): string | null {
       record,
       ...existing.records.filter((item) => item.experimentId !== record.experimentId),
     ]
-    window.localStorage.setItem(`${debugPrefix}${record.caseId}`, JSON.stringify(next))
+    window.localStorage.setItem(
+      scopedStorageKey(`${debugPrefix}${record.caseId}`),
+      JSON.stringify(next),
+    )
     return null
   } catch {
     return '디버깅 기록을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.'
@@ -136,7 +140,9 @@ export function saveDebugRecord(record: DebuggingRecord): string | null {
 
 export function loadReflection(caseId: string) {
   try {
-    const saved = window.localStorage.getItem(`${reflectionPrefix}${caseId}`)
+    const saved = window.localStorage.getItem(
+      scopedStorageKey(`${reflectionPrefix}${caseId}`),
+    )
     if (!saved) return { draft: emptyReflection(caseId), exists: false, error: null }
     const parsed: unknown = JSON.parse(saved)
     const answers = isRecord(parsed) ? parsed.answers : null
@@ -176,7 +182,10 @@ export function loadReflection(caseId: string) {
 
 export function saveReflection(draft: ReflectionDraft): string | null {
   try {
-    window.localStorage.setItem(`${reflectionPrefix}${draft.caseId}`, JSON.stringify(draft))
+    window.localStorage.setItem(
+      scopedStorageKey(`${reflectionPrefix}${draft.caseId}`),
+      JSON.stringify(draft),
+    )
     return null
   } catch {
     return '성찰 기록을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.'
@@ -185,7 +194,9 @@ export function saveReflection(draft: ReflectionDraft): string | null {
 
 export function loadTeacherEvaluation(caseId: string) {
   try {
-    const saved = window.localStorage.getItem(`${evaluationPrefix}${caseId}`)
+    const saved = window.localStorage.getItem(
+      scopedStorageKey(`${evaluationPrefix}${caseId}`),
+    )
     if (!saved) {
       return { evaluation: emptyEvaluation(caseId), exists: false, error: null }
     }
@@ -249,7 +260,7 @@ export function saveTeacherEvaluation(evaluation: TeacherEvaluation): string | n
   }
   try {
     window.localStorage.setItem(
-      `${evaluationPrefix}${evaluation.caseId}`,
+      scopedStorageKey(`${evaluationPrefix}${evaluation.caseId}`),
       JSON.stringify(evaluation),
     )
     return null

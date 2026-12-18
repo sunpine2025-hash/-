@@ -8,6 +8,7 @@ import type {
   DesignFlowNode,
   DesignNodeData,
 } from '../types/design'
+import { scopedStorageKey } from './demoMode'
 
 const storagePrefix = 're-talk:algorithm-design:v1:'
 const blockTypes = new Set<DesignBlockType>([
@@ -321,7 +322,9 @@ export function readAlgorithmDesign(
   caseItem: Pick<CaseStudy, 'id' | 'title'>,
 ): { document: AlgorithmDesignDocument | null; exists: boolean; error: string | null } {
   try {
-    const saved = window.localStorage.getItem(`${storagePrefix}${caseItem.id}`)
+    const saved = window.localStorage.getItem(
+      scopedStorageKey(`${storagePrefix}${caseItem.id}`),
+    )
     if (!saved) {
       return { document: null, exists: false, error: null }
     }
@@ -374,7 +377,7 @@ export function saveAlgorithmDesign(
       })),
     }
     window.localStorage.setItem(
-      `${storagePrefix}${document.caseId}`,
+      scopedStorageKey(`${storagePrefix}${document.caseId}`),
       JSON.stringify(normalized),
     )
     return null

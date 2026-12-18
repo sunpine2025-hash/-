@@ -1,4 +1,5 @@
 import type { CaseStudy, InvestigationDraft, LearningStep } from '../types/case'
+import { scopedStorageKey } from './demoMode'
 
 const storagePrefix = 're-talk:case-notes:v1:'
 
@@ -68,7 +69,7 @@ function normalizeDraft(
 
 export function loadCaseDraft(caseId: string, caseTitle: string) {
   try {
-    const saved = window.localStorage.getItem(`${storagePrefix}${caseId}`)
+    const saved = window.localStorage.getItem(scopedStorageKey(`${storagePrefix}${caseId}`))
     if (!saved) {
       return {
         draft: createEmptyDraft(caseId, caseTitle),
@@ -99,7 +100,7 @@ export function loadCaseDraft(caseId: string, caseTitle: string) {
 export function saveCaseDraft(draft: InvestigationDraft): string | null {
   try {
     window.localStorage.setItem(
-      `${storagePrefix}${draft.caseId}`,
+      scopedStorageKey(`${storagePrefix}${draft.caseId}`),
       JSON.stringify(draft),
     )
     return null
@@ -110,7 +111,7 @@ export function saveCaseDraft(draft: InvestigationDraft): string | null {
 
 export function clearCaseDraft(caseId: string): string | null {
   try {
-    window.localStorage.removeItem(`${storagePrefix}${caseId}`)
+    window.localStorage.removeItem(scopedStorageKey(`${storagePrefix}${caseId}`))
     return null
   } catch {
     return '탐구 노트를 초기화하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.'

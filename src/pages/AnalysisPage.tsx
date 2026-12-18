@@ -27,7 +27,8 @@ const analysisStepOrder: AnalysisStep[] = [
 export function AnalysisPage() {
   const location = useLocation()
   const routeState = location.state as AnalysisRouteState | null
-  const caseItem = cases.find((candidate) => candidate.id === routeState?.caseId)
+  const caseId = routeState?.caseId ?? new URLSearchParams(location.search).get('caseId')
+  const caseItem = cases.find((candidate) => candidate.id === caseId)
 
   if (!caseItem) {
     return <CaseSelectionPage />
