@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CaseCard } from '../components/cases/CaseCard'
 import { cases } from '../data/cases'
 import { getCaseProgressStatus } from '../utils/caseStudyStorage'
+import { getCompletedLabCaseIds } from '../utils/labExperimentStorage'
 
 export function HomePage() {
   const [progressByCase] = useState(
@@ -10,7 +11,12 @@ export function HomePage() {
       getCaseProgressStatus(caseItem),
     ])),
   )
-  const [completedExperiments] = useState(0)
+  const [completedExperiments] = useState(
+    () => {
+      const completedCaseIds = getCompletedLabCaseIds()
+      return cases.filter((caseItem) => completedCaseIds.has(caseItem.id)).length
+    },
+  )
 
   return (
     <main className="page-container">

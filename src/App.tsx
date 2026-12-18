@@ -12,6 +12,15 @@ const DesignPage = lazy(() =>
 const LabPage = lazy(() =>
   import('./pages/LabPage').then(({ LabPage }) => ({ default: LabPage })),
 )
+const DebugPage = lazy(() =>
+  import('./pages/DebugPage').then(({ DebugPage }) => ({ default: DebugPage })),
+)
+const ReportPage = lazy(() =>
+  import('./pages/ReportPage').then(({ ReportPage }) => ({ default: ReportPage })),
+)
+const TeacherPage = lazy(() =>
+  import('./pages/TeacherPage').then(({ TeacherPage }) => ({ default: TeacherPage })),
+)
 
 function PageLoading() {
   return (
@@ -50,15 +59,27 @@ function App() {
           />
           <Route
             path="debug"
-            element={<BasicPage title="디버깅" backLabel="실험실" backTo="/lab" />}
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <DebugPage />
+              </Suspense>
+            }
           />
           <Route
             path="report"
-            element={<BasicPage title="성장 기록" backLabel="사건 탐구실" backTo="/" />}
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <ReportPage />
+              </Suspense>
+            }
           />
           <Route
             path="teacher"
-            element={<BasicPage title="교사 페이지" backLabel="사건 탐구실" backTo="/" />}
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <TeacherPage />
+              </Suspense>
+            }
           />
           <Route path="*" element={<BasicPage title="페이지를 찾을 수 없어요" backLabel="사건 탐구실" backTo="/" />} />
         </Route>

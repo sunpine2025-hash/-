@@ -7,6 +7,40 @@ import type {
 } from '../types/design'
 import { createDesignId } from './algorithmDesignStorage'
 
+function getNextHandle(
+  node: DesignFlowNode,
+  branch: DecisionBranch | RepeatBranch | undefined,
+  repeatCounts: Record<string, number>,
+) {
+  if (node.data.blockType === 'decision') return branch ?? null
+  if (node.data.blockType !== 'repeat') return 'out'
+  if (!branch) return null
+
+  if (branch === 'repeat') {
+    const currentCount = repeatCounts[node.id] ?? 0
+    const maxRepeat = node.data.maxRepeat ?? 1
+    return currentCount >= maxRepeat ? 'exit' : 'repeat'
+  }
+  return branch
+}
+
+export function getAlgorithmNextEdge(
+  snapshot: AlgorithmSnapshot,
+  nodeId: string,
+  branch?: DecisionBranch | RepeatBranch,
+  repeatCounts: Record<string, number> = {},
+) {
+  const current = snapshot.nodes.find((node) => node.id === nodeId)
+  if (!current || current.data.blockType === 'end') return null
+  const nextHandle = getNextHandle(current, branch, repeatCounts)
+  if (!nextHandle) return null
+  return snapshot.edges.find(
+    (edge) =>
+      edge.source === current.id &&
+      (edge.sourceHandle ?? 'out') === nextHandle,
+  ) ?? null
+}
+
 export function createAlgorithmExecutionState(
   snapshot: AlgorithmSnapshot,
 ): AlgorithmExecutionState {
@@ -55,7 +89,6 @@ export function advanceAlgorithmExecution(
 
   const isDecision = current.data.blockType === 'decision'
   const isRepeat = current.data.blockType === 'repeat'
-  const requiredHandle = isDecision || isRepeat ? branch : 'out'
   if ((isDecision || isRepeat) && !branch) {
     return {
       ...state,
@@ -65,16 +98,11 @@ export function advanceAlgorithmExecution(
     }
   }
 
-  let nextHandle = requiredHandle
   const repeatCounts = { ...state.repeatCounts }
-  if (isRepeat && branch === 'repeat') {
+  const nextHandle = getNextHandle(current, branch, repeatCounts)
+  if (isRepeat && branch === 'repeat' && nextHandle === 'repeat') {
     const currentCount = repeatCounts[current.id] ?? 0
-    const maxRepeat = current.data.maxRepeat ?? 1
-    if (currentCount >= maxRepeat) {
-      nextHandle = 'exit'
-    } else {
-      repeatCounts[current.id] = currentCount + 1
-    }
+    repeatCounts[current.id] = currentCount + 1
   }
   const nextEdge = snapshot.edges.find(
     (edge) =>

@@ -185,10 +185,44 @@ function buildAutoLayout(
     const index = (grouped.get(level) ?? []).findIndex((item) => item.id === node.id)
     return {
       ...node,
-      position: { x: 90 + level * 280, y: 70 + index * 190 },
+      position: { x: 90 + level * 340, y: 70 + index * 230 },
       selected: false,
     }
   })
+}
+
+function findOpenPosition(
+  preferred: { x: number; y: number },
+  nodes: DesignFlowNode[],
+  blockType: DesignNodeData['blockType'],
+): { x: number; y: number } {
+  const candidateWidth = blockType === 'decision' ? 230 : 205
+  const candidateHeight = blockType === 'decision' ? 185 : 125
+  const overlaps = (position: { x: number; y: number }) =>
+    nodes.some((node) => {
+      const width = node.data.blockType === 'decision' ? 230 : 205
+      const height = node.data.blockType === 'decision' ? 185 : 125
+      return (
+        position.x < node.position.x + width + 36 &&
+        position.x + candidateWidth + 36 > node.position.x &&
+        position.y < node.position.y + height + 36 &&
+        position.y + candidateHeight + 36 > node.position.y
+      )
+    })
+
+  for (let ring = 0; ring <= nodes.length + 2; ring += 1) {
+    for (let column = -ring; column <= ring; column += 1) {
+      for (let row = -ring; row <= ring; row += 1) {
+        if (ring > 0 && Math.max(Math.abs(column), Math.abs(row)) !== ring) continue
+        const position = {
+          x: preferred.x + column * 280,
+          y: preferred.y + row * 250,
+        }
+        if (!overlaps(position)) return position
+      }
+    }
+  }
+  return { x: preferred.x + (nodes.length + 1) * 280, y: preferred.y }
 }
 
 function hasAnalysisContent(analysis: CaseAnalysisDraft | null) {
@@ -263,10 +297,30 @@ function DesignWorkspace({
   const navigate = useNavigate()
   const flow = useReactFlow<DesignFlowNode, DesignFlowEdge>()
   const [initialLoad] = useState(() => loadAlgorithmDesign(caseItem))
-  const [document, setDocument] = useState<AlgorithmDesignDocument>(() => ({
-    ...initialLoad.document,
-    edges: initialLoad.document.edges.map(styleDesignEdge),
-  }))
+  const [document, setDocument] = useState<AlgorithmDesignDocument>(() => {
+    const sourceSnapshot = routeState?.forkFromVersion
+      ? initialLoad.document.snapshots.find(
+          (snapshot) => snapshot.version === routeState.forkFromVersion,
+        )
+      : null
+    return {
+      ...initialLoad.document,
+      ...(sourceSnapshot
+        ? {
+            nodes: sourceSnapshot.nodes.map((node) => ({
+              ...node,
+              position: { ...node.position },
+              data: { ...node.data },
+              selected: false,
+            })),
+            edges: sourceSnapshot.edges.map((edge) => ({ ...edge })),
+            viewport: null,
+            executionState: null,
+          }
+        : {}),
+      edges: (sourceSnapshot?.edges ?? initialLoad.document.edges).map(styleDesignEdge),
+    }
+  })
   const documentRef = useRef(document)
   const [storageError, setStorageError] = useState(initialLoad.error)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>(
@@ -297,7 +351,6 @@ function DesignWorkspace({
   })
   const historyGroupRef = useRef<{ key: string; at: number } | null>(null)
   const restoringHistoryRef = useRef(false)
-  const addPositionIndexRef = useRef(0)
   const canvasRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -334,6 +387,41 @@ function DesignWorkspace({
     () => validateAlgorithm(document.nodes, document.edges),
     [document.nodes, document.edges],
   )
+  const preflightProblems = useMemo(() => {
+    const issues: { nodeId: string; message: string }[] = []
+    const placeholder = '더블 클릭해 내용을 작성해 보세요.'
+    for (const node of document.nodes) {
+      if (node.data.blockType === 'start') continue
+      if (
+        !node.data.content.trim() ||
+        node.data.content.trim() === placeholder
+      ) {
+        issues.push({
+          nodeId: node.id,
+          message: `${node.data.blockType === 'decision' ? '판단' : '블록'} 내용을 직접 작성해 주세요.`,
+        })
+      }
+      if (node.data.blockType === 'decision') {
+        for (const [branch, label] of [
+          ['yes', '예'],
+          ['no', '아니오'],
+          ['uncertain', '판단 어려움'],
+        ]) {
+          if (
+            !document.edges.some(
+              (edge) => edge.source === node.id && edge.sourceHandle === branch,
+            )
+          ) {
+            issues.push({
+              nodeId: node.id,
+              message: `판단 블록의 ‘${label}’ 경로를 연결해 주세요.`,
+            })
+          }
+        }
+      }
+    }
+    return issues
+  }, [document.edges, document.nodes])
 
   function replaceDocument(
     update: (current: AlgorithmDesignDocument) => AlgorithmDesignDocument,
@@ -420,13 +508,10 @@ function DesignWorkspace({
     setSelectedEdgeId(null)
   }
 
-  function centerPosition(offset = 0) {
+  function centerPosition() {
     const bounds = canvasRef.current?.getBoundingClientRect()
-    if (!bounds) return { x: 160 + offset, y: 100 + offset }
-    const point = flow.screenToFlowPosition({
-      x: bounds.left + bounds.width / 2 + offset,
-      y: bounds.top + bounds.height / 2 + offset,
-    })
+    if (!bounds) return { x: 160, y: 100 }
+    const point = flow.screenToFlowPosition({ x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 })
     return { x: point.x, y: point.y }
   }
 
@@ -435,9 +520,15 @@ function DesignWorkspace({
     position?: { x: number; y: number },
     overrides?: Partial<DesignNodeData>,
   ) {
-    addPositionIndexRef.current += 1
-    const offset = (addPositionIndexRef.current % 6) * 28
-    const node = makeDefaultNode(blockId, position ?? centerPosition(offset), overrides)
+    const node = makeDefaultNode(
+      blockId,
+      findOpenPosition(
+        position ?? centerPosition(),
+        documentRef.current.nodes,
+        blockId === 'safety-check' ? 'decision' : blockId,
+      ),
+      overrides,
+    )
     if (!node) return
     rememberGraph('graph', true)
     updateGraph(
@@ -510,7 +601,11 @@ function DesignWorkspace({
     if (node.data.blockType === 'start') return
     const duplicate = createNode(
       node.data.blockType,
-      { x: node.position.x + 45, y: node.position.y + 55 },
+      findOpenPosition(
+        { x: node.position.x + 230, y: node.position.y + 28 },
+        documentRef.current.nodes,
+        node.data.blockType,
+      ),
       { ...node.data },
     )
     rememberGraph('graph', true)
@@ -686,7 +781,13 @@ function DesignWorkspace({
   }
 
   function goToLab() {
-    if (!validation.canRun) return
+    if (!validation.canRun || preflightProblems.length) {
+      const firstIssue = preflightProblems[0]
+      if (firstIssue) {
+        focusIssue({ nodeId: firstIssue.nodeId })
+      }
+      return
+    }
     const { document: snapshotted, snapshot } = createExperimentSnapshot(document)
     const executionState = createAlgorithmExecutionState(snapshot)
     const nextDocument = {
@@ -824,12 +925,12 @@ function DesignWorkspace({
               className="design-lab-button"
               type="button"
               onClick={goToLab}
-              disabled={!validation.canRun}
               title={
-                validation.canRun
+                validation.canRun && !preflightProblems.length
                   ? '현재 순서도를 저장하고 실험용 버전으로 이동'
-                  : '오류를 해결하고 안전 경로를 구성해 주세요.'
+                  : '블록 내용을 작성하고 판단 경로 및 안전 경로를 구성해 주세요.'
               }
+              disabled={!validation.canRun || Boolean(preflightProblems.length)}
             >
               실험실로 이동
               <ArrowRight size={17} aria-hidden="true" />
@@ -853,6 +954,25 @@ function DesignWorkspace({
           <p className="design-storage-error" role="alert">
             {storageError}
           </p>
+        )}
+        {routeState?.forkFromVersion && (
+          <div className="design-analysis-notice" role="status">
+            V{routeState.forkFromVersion} 순서도의 복사본을 편집 중이에요. 기존 버전은 그대로 보존돼요.
+          </div>
+        )}
+        {preflightProblems.length > 0 && (
+          <div className="design-preflight-notice" role="alert">
+            <strong>실험실로 이동하기 전에 확인해 주세요.</strong>
+            <ul>
+              {preflightProblems.map((issue, index) => (
+                <li key={`${issue.nodeId}-${index}`}>
+                  <button type="button" onClick={() => focusIssue(issue)}>
+                    {issue.message}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         <div className="design-workspace">

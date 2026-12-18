@@ -142,16 +142,14 @@ function normalizeDraft(
   }
 }
 
-export function loadCaseAnalysis(caseItem: Pick<CaseStudy, 'id' | 'title'>) {
+export function readCaseAnalysis(caseItem: Pick<CaseStudy, 'id' | 'title'>) {
   try {
     const saved = window.localStorage.getItem(`${storagePrefix}${caseItem.id}`)
     if (!saved) {
-      const draft = createEmptyCaseAnalysis(caseItem)
-      const error = saveCaseAnalysis(draft)
       return {
-        draft,
-        exists: !error,
-        error,
+        draft: createEmptyCaseAnalysis(caseItem),
+        exists: false,
+        error: null,
       }
     }
 
@@ -172,6 +170,13 @@ export function loadCaseAnalysis(caseItem: Pick<CaseStudy, 'id' | 'title'>) {
       error: '문제 분석 기록을 불러오지 못했습니다. 브라우저 저장 공간을 확인해 주세요.',
     }
   }
+}
+
+export function loadCaseAnalysis(caseItem: Pick<CaseStudy, 'id' | 'title'>) {
+  const result = readCaseAnalysis(caseItem)
+  if (result.exists || result.error) return result
+  const error = saveCaseAnalysis(result.draft)
+  return { ...result, exists: !error, error }
 }
 
 export function saveCaseAnalysis(draft: CaseAnalysisDraft): string | null {

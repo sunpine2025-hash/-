@@ -314,21 +314,19 @@ function serializeGraph(nodes: DesignFlowNode[], edges: DesignFlowEdge[]) {
   }
 }
 
-export function loadAlgorithmDesign(
+export function readAlgorithmDesign(
   caseItem: Pick<CaseStudy, 'id' | 'title'>,
-): { document: AlgorithmDesignDocument; exists: boolean; error: string | null } {
+): { document: AlgorithmDesignDocument | null; exists: boolean; error: string | null } {
   try {
     const saved = window.localStorage.getItem(`${storagePrefix}${caseItem.id}`)
     if (!saved) {
-      const document = createEmptyAlgorithmDesign(caseItem)
-      const error = saveAlgorithmDesign(document)
-      return { document, exists: !error, error }
+      return { document: null, exists: false, error: null }
     }
 
     const document = normalizeDocument(JSON.parse(saved) as unknown, caseItem)
     if (!document) {
       return {
-        document: createEmptyAlgorithmDesign(caseItem),
+        document: null,
         exists: true,
         error: '저장된 순서도를 읽을 수 없어요. 새 설계로 다시 시작해 주세요.',
       }
@@ -336,11 +334,28 @@ export function loadAlgorithmDesign(
     return { document, exists: true, error: null }
   } catch {
     return {
-      document: createEmptyAlgorithmDesign(caseItem),
+      document: null,
       exists: false,
       error: '순서도를 불러오지 못했습니다. 브라우저 저장 공간을 확인해 주세요.',
     }
   }
+}
+
+export function loadAlgorithmDesign(
+  caseItem: Pick<CaseStudy, 'id' | 'title'>,
+): { document: AlgorithmDesignDocument; exists: boolean; error: string | null } {
+  const result = readAlgorithmDesign(caseItem)
+  if (result.document) return { ...result, document: result.document }
+  if (result.exists || result.error) {
+    return {
+      document: createEmptyAlgorithmDesign(caseItem),
+      exists: result.exists,
+      error: result.error,
+    }
+  }
+  const document = createEmptyAlgorithmDesign(caseItem)
+  const error = saveAlgorithmDesign(document)
+  return { document, exists: !error, error }
 }
 
 export function saveAlgorithmDesign(

@@ -75,6 +75,7 @@ export interface AlgorithmDesignDocument {
 export interface DesignRouteState {
   caseId?: string
   caseTitle?: string
+  forkFromVersion?: number
   analysis?: CaseAnalysisDraft
   safetyPrinciples?: SafetyPrinciple[]
 }
